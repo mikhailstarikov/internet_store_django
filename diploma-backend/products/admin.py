@@ -12,8 +12,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('title', 'category', 'price', 'count', 'free_delivery', 'rating')
-    list_filter = ('category', 'free_delivery', 'rating')
+    list_display = ('title', 'category', 'price', 'count', 'free_delivery')
+    list_filter = ('category', 'free_delivery')
     search_fields = ('title', 'description')
     inlines = [ProductImageInline]
 
