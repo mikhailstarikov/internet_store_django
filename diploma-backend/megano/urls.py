@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from orders import views as orders_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -25,6 +26,14 @@ urlpatterns = [
 
     path('api/basket', include('basket.urls')),
     path('api/basket/', include('basket.urls')),
+
+    path('api/orders/', include('orders.urls')),
+    path('api/orders', include('orders.urls')),
+    path('api/order/', include('orders.urls')),
+    path('api/order', include('orders.urls')),
+
+    path('api/payment/<int:order_id>/', orders_views.payment_api, name='payment'),
+    path('api/payment/<int:order_id>', orders_views.payment_api, name='payment-no-slash'),
 
     path('api/', include('products.urls')),
 ]

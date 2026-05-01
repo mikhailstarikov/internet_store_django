@@ -72,73 +72,70 @@ class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all().select_related('category').prefetch_related('images', 'tags')
     serializer_class = ProductSerializer
     pagination_class = CustomCatalogPagination
-
-
-    filter_backends = []
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['category', 'free_delivery']
+    search_fields = ['title', 'description']
+    ordering_fields = ['price', 'date', 'rating', 'title']
 
     def get_queryset(self):
         queryset = super().get_queryset()
 
-
+        # Поиск по названию (filter[name])
         name = self.request.query_params.get('filter[name]')
-
-        if not name:
-            filter_param = self.request.query_params.get('filter')
-            if filter_param and isinstance(filter_param, str):
-                name = filter_param
-
-        if not name:
-            name = self.request.query_params.get('search')
-
-        if not name:
-            name = self.request.query_params.get('q')
-
-        if name:
+        if name and name.strip():
             queryset = queryset.filter(title__icontains=name)
 
-
+        # Фильтр по цене
         min_price = self.request.query_params.get('filter[minPrice]')
         max_price = self.request.query_params.get('filter[maxPrice]')
-        if min_price:
-            queryset = queryset.filter(price__gte=min_price)
-        if max_price:
-            queryset = queryset.filter(price__lte=max_price)
+        if min_price and min_price.strip():
+            try:
+                queryset = queryset.filter(price__gte=float(min_price))
+            except ValueError:
+                pass
+        if max_price and max_price.strip():
+            try:
+                queryset = queryset.filter(price__lte=float(max_price))
+            except ValueError:
+                pass
 
-
+        # Фильтр по категории
         category_id = self.request.query_params.get('category')
         if category_id:
             queryset = queryset.filter(category_id=category_id)
 
-
+        # Фильтр "в наличии" — ТОЛЬКО если true!
         available = self.request.query_params.get('filter[available]')
         if available and available.lower() == 'true':
             queryset = queryset.filter(count__gt=0)
+        # Если false или не передан — НЕ фильтруем (показываем все)
 
-
+        # Фильтр "бесплатная доставка" — ТОЛЬКО если true!
         free_delivery = self.request.query_params.get('filter[freeDelivery]')
         if free_delivery and free_delivery.lower() == 'true':
             queryset = queryset.filter(free_delivery=True)
+        # Если false или не передан — НЕ фильтруем
 
-
+        # Фильтр по тегам
         tags = self.request.query_params.getlist('tags')
         if tags:
             queryset = queryset.filter(tags__id__in=tags).distinct()
 
-
+        # Сортировка
         sort_by = self.request.query_params.get('sort')
         sort_type = self.request.query_params.get('sortType', 'dec')
 
         if sort_by:
             prefix = '-' if sort_type == 'dec' else ''
-
-            db_field = sort_by
-            if sort_by == 'rating':
-                db_field = 'rating'
-            elif sort_by == 'reviews':
-                db_field = 'rating'
-
-            if db_field in ['price', 'date', 'title', 'rating']:
-                queryset = queryset.order_by(f'{prefix}{db_field}')
+            field_mapping = {
+                'price': 'price',
+                'date': 'date',
+                'name': 'title',
+                'rating': 'rating',
+                'reviews': 'rating'
+            }
+            db_field = field_mapping.get(sort_by, sort_by)
+            queryset = queryset.order_by(f'{prefix}{db_field}')
 
         return queryset
 

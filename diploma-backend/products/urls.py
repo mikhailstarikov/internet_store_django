@@ -33,6 +33,10 @@ urlpatterns = router.urls + [
     path('banners', banners, name='banners-no-slash'),
     path('banners/', banners, name='banners'),
 
-    # 🔥 ВАЖНО: Категории без слеша (для фронтенда)
+    # Категории
     path('categories', CategoryViewSet.as_view({'get': 'list'}), name='categories-no-slash'),
+]
+
+urlpatterns += [
+    path('catalog', ProductViewSet.as_view({'get': 'list'})),
 ]

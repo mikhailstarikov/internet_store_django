@@ -38,10 +38,11 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'django_filters',
     'frontend',
     'products',
     'basket',
-    'django_filters',
+    'orders',
     'django_cleanup.apps.CleanupConfig',
 ]
 
