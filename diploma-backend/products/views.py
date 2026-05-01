@@ -23,6 +23,7 @@ def product_detail(request, id):
         return Response({'error': 'Product not found'}, status=status.HTTP_404_NOT_FOUND)
 
 
+
 @api_view(['POST'])
 def product_review(request, id):
     try:
@@ -31,8 +32,24 @@ def product_review(request, id):
         serializer = ReviewSerializer(data=request.data, context={'request': request})
 
         if serializer.is_valid():
-            # Сохранение отзыва, привязка его к товару
+            # 1. Сохраняем отзыв
             serializer.save(product=product)
+
+            # 2. ПЕРЕРАСЧЁТ РЕЙТИНГА И КОЛИЧЕСТВА ОТЗЫВОВ
+
+            # Считаем средний рейтинг всех отзывов этого товара
+            avg_rating = Review.objects.filter(product=product).aggregate(Avg('rate'))['rate__avg']
+            if avg_rating is None:
+                avg_rating = 0.0
+
+            # Считаем количество отзывов
+            reviews_count = Review.objects.filter(product=product).count()
+
+            # Обновляем товар
+            product.rating = round(avg_rating, 1)
+            product.reviews_count = reviews_count
+            product.save()
+
             return Response({'status': 'success', 'message': 'Review added'}, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

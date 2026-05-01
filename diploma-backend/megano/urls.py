@@ -22,19 +22,28 @@ from orders import views as orders_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    #  Accounts
+    path('', include('accounts.urls')),
+
+    # Frontend
     path('', include('frontend.urls')),
 
+    # Basket
     path('api/basket', include('basket.urls')),
     path('api/basket/', include('basket.urls')),
 
+    # Orders
     path('api/orders/', include('orders.urls')),
     path('api/orders', include('orders.urls')),
     path('api/order/', include('orders.urls')),
     path('api/order', include('orders.urls')),
 
+
     path('api/payment/<int:order_id>/', orders_views.payment_api, name='payment'),
     path('api/payment/<int:order_id>', orders_views.payment_api, name='payment-no-slash'),
 
+    # Products
     path('api/', include('products.urls')),
 ]
 

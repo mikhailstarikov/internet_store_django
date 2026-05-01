@@ -84,7 +84,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'category', 'price', 'count', 'date', 'title',
             'description', 'fullDescription', 'freeDelivery',
-            'images', 'tags', 'reviews', 'rating'
+            'images', 'tags', 'reviews', 'reviews_count', 'rating'
         ]
         read_only_fields = ['reviews', 'rating']
 
@@ -112,6 +112,6 @@ class ProductFullSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'category', 'price', 'count', 'date', 'title',
             'description', 'fullDescription', 'freeDelivery',
-            'images', 'tags', 'reviews', 'specifications', 'rating'
+            'images', 'tags', 'reviews', 'specifications', 'rating', 'reviews_count'
         ]
-        read_only_fields = ['reviews', 'rating']
+        read_only_fields = ['reviews', 'rating', 'reviews_count']

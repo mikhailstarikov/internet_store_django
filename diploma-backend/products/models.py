@@ -48,16 +48,8 @@ class Product(models.Model):
     description = models.TextField(verbose_name="Краткое описание")
     full_description = models.TextField(blank=True, verbose_name="Полное описание")
     free_delivery = models.BooleanField(default=False, verbose_name="Бесплатная доставка")
-
-    @property
-    def reviews_count(self):
-        return self.reviews.count()
-
-    @property
-    def rating(self):
-        from django.db.models import Avg
-        avg = self.reviews.aggregate(Avg('rate'))['rate__avg']
-        return round(avg, 1) if avg else 0.0
+    rating = models.FloatField(default=0.0)
+    reviews_count = models.PositiveIntegerField(default=0)
 
     tags = models.ManyToManyField('Tag', blank=True, verbose_name="Теги")
 
