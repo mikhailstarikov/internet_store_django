@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'frontend',
     'products',
+    'basket',
     'django_filters',
     'django_cleanup.apps.CleanupConfig',
 ]
@@ -130,3 +131,4 @@ import os
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+APPEND_SLASH = False

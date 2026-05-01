@@ -68,13 +68,6 @@ def banners(request):
     return Response([])
 
 
-@api_view(['GET', 'POST', 'DELETE'])
-def basket_stub(request):
-    return Response({'items': [], 'message': 'Basket API will be implemented soon'})
-
-
-
-
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all().select_related('category').prefetch_related('images', 'tags')
     serializer_class = ProductSerializer
