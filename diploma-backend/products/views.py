@@ -9,7 +9,7 @@ from .pagination import CustomCatalogPagination
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
-
+from django.db.models import Avg
 
 
 
@@ -27,15 +27,31 @@ def product_detail(request, id):
 def product_review(request, id):
     try:
         product = Product.objects.get(id=id)
-        # Тут простая заглушка, можно позже дописать создание отзыва
-        return Response({'status': 'Review added successfully'})
+
+        serializer = ReviewSerializer(data=request.data, context={'request': request})
+
+        if serializer.is_valid():
+            # Сохранение отзыва, привязка его к товару
+            serializer.save(product=product)
+            return Response({'status': 'success', 'message': 'Review added'}, status=status.HTTP_201_CREATED)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
     except Product.DoesNotExist:
         return Response({'error': 'Product not found'}, status=status.HTTP_404_NOT_FOUND)
 
 
 @api_view(['GET'])
 def popular_products(request):
-    products = Product.objects.filter(rating__gte=4.0)[:8]
+    """GET /products/popular/ - популярные товары (рейтинг >= 4.0)"""
+    # Аннотируем товары средним рейтингом из связанных отзывов
+    products = Product.objects.annotate(
+        avg_rating=Avg('reviews__rate')
+    ).filter(
+        avg_rating__gte=4.0  # Фильтруем по аннотированному полю
+    ).order_by(
+        '-avg_rating'  # Сортируем по убыванию рейтинга
+    )[:8]
     serializer = ProductSerializer(products, many=True)
     return Response(serializer.data)
 

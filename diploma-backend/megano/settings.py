@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'frontend',
     'products',
     'django_filters',
+    'django_cleanup.apps.CleanupConfig',
 ]
 
 MIDDLEWARE = [

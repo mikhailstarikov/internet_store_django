@@ -13,10 +13,17 @@ urlpatterns = router.urls
 
 
 urlpatterns = router.urls + [
-    path('basket/', basket_stub, name='basket'),
+
+    path('product/<int:id>', product_detail, name='product-detail-no-slash'),
     path('product/<int:id>/', product_detail, name='product-detail'),
+
+    path('product/<int:id>/review', product_review, name='product-review-no-slash'),
     path('product/<int:id>/review/', product_review, name='product-review'),
+    path('product/<int:id>/reviews', product_review, name='product-reviews-no-slash'),  # <-- ЭТО НУЖНО ФРОНТУ
+    path('product/<int:id>/reviews/', product_review, name='product-reviews'),
+
     path('products/popular/', popular_products, name='popular-products'),
     path('products/limited/', limited_products, name='limited-products'),
     path('banners/', banners, name='banners'),
+    path('basket/', basket_stub, name='basket'),
 ]

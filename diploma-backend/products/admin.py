@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Category, Product, ProductImage, Tag
+from .models import Category, Product, ProductImage, Tag, Review
 
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
@@ -20,3 +20,11 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
     list_display = ('name',)
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display = ('product', 'author', 'rate', 'date')
+    list_filter = ('product', 'rate', 'date')
+    search_fields = ('author', 'text', 'product__title')
+    readonly_fields = ('date',)
