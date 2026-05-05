@@ -1,160 +1,1 @@
-from rest_framework import status
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from .models import Order, OrderItem
-from basket.models import Basket, BasketItem
-from .serializers import OrderSerializer
-
-
-
-def get_or_create_basket(request):
-
-    if request.user.is_authenticated:
-        basket, created = Basket.objects.get_or_create(user=request.user)
-    else:
-        session_key = request.session.session_key
-        if not session_key:
-            request.session.create()
-            session_key = request.session.session_key
-        basket, created = Basket.objects.get_or_create(session_key=session_key)
-    return basket
-
-
-@api_view(['GET', 'POST'])
-def orders_api(request):
-    if request.method == 'GET':
-        if request.user.is_authenticated:
-            orders = Order.objects.filter(user=request.user)
-        else:
-            orders = Order.objects.none()
-        serializer = OrderSerializer(orders, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-    elif request.method == 'POST':
-        from products.models import Product
-        import logging
-        logger = logging.getLogger(__name__)
-
-        logger.info(f"REQUEST DATA: {request.data}")
-        logger.info(f"REQUEST TYPE: {type(request.data)}")
-
-        basket_data = request.data
-
-        if not basket_data or len(basket_data) == 0:
-            logger.error("BASKET EMPTY")
-            return Response({"error": "Basket is empty"}, status=status.HTTP_400_BAD_REQUEST)
-
-        total_cost = 0
-        for item_data in basket_data:
-            product_id = item_data.get('id')
-            count = item_data.get('count', 1)
-            try:
-                product = Product.objects.get(id=product_id)
-                total_cost += float(product.price) * count
-            except Product.DoesNotExist:
-                pass
-
-        if total_cost == 0:
-            return Response({"error": "Invalid basket data"}, status=status.HTTP_400_BAD_REQUEST)
-
-        order = Order.objects.create(
-            user=request.user if request.user.is_authenticated else None,
-            fullName=request.user.get_full_name() if request.user.is_authenticated else "Guest",
-            email=request.user.email if request.user.is_authenticated else "",
-            phone="",
-            deliveryType="free",
-            paymentType="online",
-            totalCost=total_cost,
-            status="new",
-            city="Moscow",
-            address="Home"
-        )
-
-        for item_data in basket_data:
-            product_id = item_data.get('id')
-            count = item_data.get('count', 1)
-            try:
-                product = Product.objects.get(id=product_id)
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-                    title=product.title,
-                    price=product.price,
-                    total_price=float(product.price) * count,
-                    count=count,
-                    category=product.category.id,
-                    date=product.date,
-                    description=product.description,
-                    fullDescription=product.full_description,
-                    freeDelivery=product.free_delivery
-                )
-            except Product.DoesNotExist:
-                pass
-
-        try:
-            basket = get_or_create_basket(request)
-            basket.items.all().delete()
-        except:
-            pass
-
-        logger.info(f"CREATED ORDER ID: {order.id}")
-
-        # Возвращаем orderId
-        response_data = {"orderId": order.id}
-        logger.info(f"RESPONSE: {response_data}")
-
-        return Response(response_data, status=status.HTTP_200_OK)
-
-
-@api_view(['GET', 'POST'])
-def order_detail_api(request, order_id):
-    try:
-        order = Order.objects.get(id=order_id)
-    except Order.DoesNotExist:
-        return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
-
-    if request.method == 'GET':
-        serializer = OrderSerializer(order)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-    elif request.method == 'POST':
-        # Подтверждение заказа (оплата)
-        order.status = 'paid'  # Или 'accepted'
-        order.save()
-
-        # Возвращаем orderId для перехода на страницу оплаты
-        return Response({"orderId": order.id}, status=status.HTTP_200_OK)
-
-
-@api_view(['POST'])
-def payment_api(request, order_id):
-    """
-    Обработка оплаты заказа (соответствует Swagger /payment/{id})
-    """
-    try:
-        order = Order.objects.get(id=order_id)
-    except Order.DoesNotExist:
-        return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
-
-    # Получаем данные карты из запроса
-    card_number = request.data.get('number')
-    card_name = request.data.get('name')
-    card_month = request.data.get('month')
-    card_year = request.data.get('year')
-    card_code = request.data.get('code')
-
-    # Простая валидация
-    if not all([card_number, card_name, card_month, card_year, card_code]):
-        return Response({"error": "All fields are required"}, status=status.HTTP_400_BAD_REQUEST)
-
-
-    # Для демо просто меняем статус на 'paid'
-    order.status = 'paid'
-    order.save()
-
-    # Возвращаем успешный ответ
-    return Response({
-        "success": True,
-        "orderId": order.id,
-        "status": order.status
-    }, status=status.HTTP_200_OK)
+from rest_framework import statusfrom rest_framework.decorators import api_view, permission_classesfrom rest_framework.response import Responsefrom rest_framework.permissions import AllowAnyfrom django.db import transactionfrom django.http import HttpResponseRedirectfrom .models import Order, OrderItemfrom basket.models import Basket, BasketItemfrom products.models import Product@api_view(['POST'])@permission_classes([AllowAny])def orders_api(request):    """Создание заказа"""    data = request.data    # Извлекаем товары    if isinstance(data, list):        items_payload = data        form_data = {}    elif isinstance(data, dict):        items_payload = data.get('items', [])        form_data = data    else:        items_payload = []        form_data = {}    # Данные пользователя: форма -> профиль -> дефолт    if request.user.is_authenticated:        user = request.user        full_name = form_data.get('fullName') or f"{user.first_name} {user.last_name}".strip() or user.username        email = form_data.get('email') or user.email        phone = form_data.get('phone')        city = form_data.get('city')        address = form_data.get('address')        if hasattr(user, 'profile'):            phone = phone or getattr(user.profile, 'phone', None)            city = city or getattr(user.profile, 'city', None)            address = address or getattr(user.profile, 'address', None)    else:        full_name = form_data.get('fullName')        email = form_data.get('email')        phone = form_data.get('phone')        city = form_data.get('city')        address = form_data.get('address')    delivery_type = form_data.get('deliveryType', 'free')    payment_type = form_data.get('paymentType', 'online')    # Финальные дефолты    full_name = full_name or "Гость"    email = email or "guest@example.com"    phone = phone or "+79990000000"    city = city or "Москва"    address = address or "ул. Центральная, д. 1"    # Сбор товаров    cart_items = []    total_price = 0.0    if request.user.is_authenticated:        basket = Basket.objects.filter(user=request.user).first()        if not basket or not basket.items.exists():            return Response({"error": "Корзина пуста"}, status=status.HTTP_400_BAD_REQUEST)        for item in basket.items.select_related('product'):            cart_items.append({'product': item.product, 'quantity': item.quantity})            total_price += float(item.product.price) * item.quantity    else:        if items_payload:            product_ids = [int(i.get('id')) for i in items_payload if i.get('id')]            products = Product.objects.filter(id__in=product_ids)            for product in products:                item_data = next((i for i in items_payload if int(i.get('id', 0)) == product.id), {})                qty = item_data.get('count', 1)                cart_items.append({'product': product, 'quantity': qty})                total_price += float(product.price) * qty        else:            session_cart = request.session.get('user_cart', {})            if not session_cart:                return Response({"error": "Корзина пуста"}, status=status.HTTP_400_BAD_REQUEST)            product_ids = [int(pid) for pid in session_cart.keys()]            products = Product.objects.filter(id__in=product_ids)            for product in products:                qty = session_cart.get(str(product.id), 1)                cart_items.append({'product': product, 'quantity': qty})                total_price += float(product.price) * qty    # Создание заказа    with transaction.atomic():        order = Order.objects.create(            user=request.user if request.user.is_authenticated else None,            fullName=full_name,            email=email,            phone=phone,            city=city,            address=address,            deliveryType=delivery_type,            paymentType=payment_type,            totalCost=round(total_price, 2),            status='new'        )        for item in cart_items:            product = item['product']            qty = item['quantity']            price = product.price            item_total = float(price) * qty            category_id = product.category.id if product.category else 0            OrderItem.objects.create(                order=order,                product=product,                title=product.title,                price=price,                total_price=item_total,                count=qty,                category=category_id,                date=product.date,                description=product.description or '',                fullDescription=getattr(product, 'full_description', '') or getattr(product, 'description', '') or '',                freeDelivery=product.free_delivery            )        if request.user.is_authenticated:            basket.items.all().delete()        else:            request.session.pop('user_cart', None)    #  ВОЗВРАЩАЕМ ОТВЕТ ВО ВСЕХ ФОРМАТАХ + РЕДИРЕКТ    order_id = order.id    # Формируем ответ, который поймёт ЛЮБОЙ фронтенд    response = Response({        "id": order_id,        "orderId": order_id,        "order_id": order_id,        "data": {"id": order_id, "orderId": order_id},        "order": {"id": order_id, "orderId": order_id},        "result": {"id": order_id},        "success": True    }, status=status.HTTP_201_CREATED)    # Добавляем заголовок редиректа для фронтендов, которые его ждут    response['Location'] = f'/orders/{order_id}/'    return response@api_view(['GET', 'POST'])@permission_classes([AllowAny])def order_detail_api(request, order_id):    """Детали заказа"""    try:        order = Order.objects.prefetch_related('products').get(id=order_id)        items_data = []        for item in order.products.all():            items_data.append({                'id': item.id,                'title': item.title,                'price': float(item.price),                'quantity': item.count,                'total_price': float(item.total_price),                'image': item.product.images.first().image.url if (                            item.product and item.product.images.exists()) else ''            })        return Response({            'id': order.id,            'orderId': order.id,            'fullName': order.fullName,            'email': order.email,            'phone': order.phone,            'city': order.city,            'address': order.address,            'deliveryType': order.deliveryType,            'paymentType': order.paymentType,            'totalCost': float(order.totalCost),            'status': order.status,            'items': items_data,        })    except Order.DoesNotExist:        return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)@api_view(['POST'])@permission_classes([AllowAny])def payment_api(request, order_id):    """Оплата заказа"""    try:        order = Order.objects.get(id=order_id)        order.status = 'paid'        order.save()        response = Response({            "id": order.id,            "orderId": order.id,            "status": "success"        })        response['Location'] = f'/payment/{order.id}/'        return response    except Order.DoesNotExist:        return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)

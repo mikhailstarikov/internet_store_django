@@ -4,17 +4,24 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.shortcuts import render, redirect
 from .serializers import UserSerializer, RegisterSerializer, ChangePasswordSerializer
 from .models import Profile
 
 
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 def sign_in(request):
-    """POST /sign-in (params: username, password)"""
-    username = request.query_params.get('username') or request.data.get('username')
-    password = request.query_params.get('password') or request.data.get('password')
+    """GET - показать форму, POST - авторизовать"""
+    if request.method == 'GET':
+        # Если это запрос от браузера (не AJAX) - отдаём шаблон
+        if 'text/html' in request.headers.get('Accept', ''):
+            return render(request, 'frontend/signIn.html')
+        return Response({"detail": "Method 'GET' not allowed"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
+    # POST - авторизация
+    username = request.data.get('username')
+    password = request.data.get('password')
     user = authenticate(request, username=username, password=password)
 
     if user is not None:
@@ -25,13 +32,19 @@ def sign_in(request):
         return Response({"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
 
 
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 def sign_up(request):
-    """POST /sign-up (params: name, username, password)"""
-    name = request.query_params.get('name') or request.data.get('name')
-    username = request.query_params.get('username') or request.data.get('username')
-    password = request.query_params.get('password') or request.data.get('password')
+    """GET - показать форму, POST - зарегистрировать"""
+    if request.method == 'GET':
+        if 'text/html' in request.headers.get('Accept', ''):
+            return render(request, 'frontend/signUp.html')
+        return Response({"detail": "Method 'GET' not allowed"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    # POST - регистрация
+    name = request.data.get('name')
+    username = request.data.get('username')
+    password = request.data.get('password')
 
     if not all([name, username, password]):
         return Response({"error": "All fields required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -42,7 +55,7 @@ def sign_up(request):
     serializer = RegisterSerializer(data={'name': name, 'username': username, 'password': password})
     if serializer.is_valid():
         user = serializer.save()
-        login(request, user)  # Автоматический вход после регистрации
+        login(request, user)
         return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
 
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -51,23 +64,27 @@ def sign_up(request):
 @api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 def sign_out(request):
-    """POST /sign-out"""
+    """POST - выйти, GET - перенаправить"""
     logout(request)
+    if request.method == 'GET':
+        return redirect('/')
     return Response({"status": "success"}, status=status.HTTP_200_OK)
 
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def profile(request):
-    """GET /profile - получить данные"""
+    """GET - данные профиля, POST - обновить"""
     user = request.user
 
     if request.method == 'GET':
+        # Если браузер запрашивает HTML
+        if 'text/html' in request.headers.get('Accept', ''):
+            return render(request, 'frontend/profile.html')
         serializer = UserSerializer(user)
         return Response(serializer.data)
 
     elif request.method == 'POST':
-        # Обновление данных (fullName -> first_name/last_name, email, phone)
         data = request.data
 
         if 'fullName' in data:
@@ -80,13 +97,11 @@ def profile(request):
 
         user.save()
 
-        # Обновление телефона в профиле
         if 'phone' in data:
             profile, _ = Profile.objects.get_or_create(user=user)
             profile.phone = data['phone']
             profile.save()
 
-        # Обновление аватарки (если пришла в файлах, это отдельный эндпоинт по Swagger, но можно тут)
         if 'avatar' in request.FILES:
             profile, _ = Profile.objects.get_or_create(user=user)
             profile.avatar = request.FILES['avatar']
