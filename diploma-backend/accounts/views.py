@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.shortcuts import render, redirect
+import json
 from .serializers import UserSerializer, RegisterSerializer, ChangePasswordSerializer
 from .models import Profile
 
@@ -14,14 +15,16 @@ from .models import Profile
 def sign_in(request):
     """GET - показать форму, POST - авторизовать"""
     if request.method == 'GET':
-        # Если это запрос от браузера (не AJAX) - отдаём шаблон
         if 'text/html' in request.headers.get('Accept', ''):
             return render(request, 'frontend/signIn.html')
         return Response({"detail": "Method 'GET' not allowed"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     # POST - авторизация
-    username = request.data.get('username')
-    password = request.data.get('password')
+    data = _get_request_data(request)
+    print(f"LOGIN DATA: {data}")
+
+    username = data.get('username')
+    password = data.get('password')
     user = authenticate(request, username=username, password=password)
 
     if user is not None:
@@ -42,12 +45,22 @@ def sign_up(request):
         return Response({"detail": "Method 'GET' not allowed"}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     # POST - регистрация
-    name = request.data.get('name')
-    username = request.data.get('username')
-    password = request.data.get('password')
+    data = _get_request_data(request)
+
+    print(f"REGISTER DATA: {data}")
+    print(f"Content-Type: {request.content_type}")
+
+    name = data.get('name')
+    username = data.get('username')
+    password = data.get('password')
 
     if not all([name, username, password]):
-        return Response({"error": "All fields required"}, status=status.HTTP_400_BAD_REQUEST)
+        missing = []
+        if not name: missing.append('name')
+        if not username: missing.append('username')
+        if not password: missing.append('password')
+        print(f" Missing fields: {missing}")
+        return Response({"error": f"Missing fields: {', '.join(missing)}"}, status=status.HTTP_400_BAD_REQUEST)
 
     if User.objects.filter(username=username).exists():
         return Response({"error": "Username already exists"}, status=status.HTTP_400_BAD_REQUEST)
@@ -58,6 +71,7 @@ def sign_up(request):
         login(request, user)
         return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
 
+    print(f"Serializer errors: {serializer.errors}")
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -78,7 +92,6 @@ def profile(request):
     user = request.user
 
     if request.method == 'GET':
-        # Если браузер запрашивает HTML
         if 'text/html' in request.headers.get('Accept', ''):
             return render(request, 'frontend/profile.html')
         serializer = UserSerializer(user)
@@ -134,3 +147,39 @@ def profile_password(request):
         serializer.save()
         return Response({"status": "success"}, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+# ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ для получения данных из любого типа запроса
+def _get_request_data(request):
+    """
+    Получает данные из POST-запроса независимо от формата:
+    - application/json
+    - application/x-www-form-urlencoded
+    - multipart/form-data
+    """
+    # Если данные уже распаршены DRF
+    if hasattr(request, 'data') and request.data:
+        # Проверяем, не является ли это QueryDict с JSON-ключом
+        if hasattr(request.data, 'keys'):
+            keys = list(request.data.keys())
+            if len(keys) == 1 and keys[0].startswith('{'):
+                # Это JSON строка в теле запроса
+                try:
+                    return json.loads(keys[0])
+                except json.JSONDecodeError:
+                    pass
+        return request.data
+
+    # Если это form-data
+    if hasattr(request, 'POST') and request.POST:
+        return request.POST.dict()
+
+    # Если есть тело запроса, пытаемся распарсить JSON
+    if hasattr(request, 'body') and request.body:
+        try:
+            return json.loads(request.body)
+        except json.JSONDecodeError:
+            pass
+
+    return {}
