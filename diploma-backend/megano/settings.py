@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'basket',
     'orders',
     'accounts',
+    'sales',
     'django_cleanup.apps.CleanupConfig',
 ]
 
