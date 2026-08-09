@@ -35,20 +35,44 @@ python manage.py createsuperuser
 6. Запуск сервера:
 python manage.py runserver
 
-Сервер доступен по адресу: http://127.0.0.1:8000/
+Сервер доступен по адресу: <http://127.0.0.1:8000/>
+
+## 📸 Скриншоты
+
+### Главная страница магазина
+
+![Главная страница](screenshots/home_page.png)
+
+### Популярные товары
+
+![Популярные товары](screenshots/popular.png)
+
+### Страница покупки
+
+![Покупка](screenshots/buy.png)
+
+### Оформление заказа
+
+![Оформление заказа](screenshots/order_placing.png)
+
+### Панель администратора
+
+![Админ панель](screenshots/admin_panel.png)
 
 ## API Endpoints
 
-КАТАЛОГ ТОВАРОВ:
-GET /api/catalog/ - Список товаров (с фильтрами и сортировкой)
-GET /api/product/{id}/ - Детальная информация о товаре
-GET /api/categories/ - Список категорий
-GET /api/tags/ - Список тегов
-GET /api/products/popular/ - Популярные товары (рейтинг >= 4.0)
-GET /api/products/limited/ - Товары с бесплатной доставкой
-GET /api/banners/ - Баннеры
+### КАТАЛОГ ТОВАРОВ
+
+- GET /api/catalog/ - Список товаров (с фильтрами и сортировкой)
+- GET /api/product/{id}/ - Детальная информация о товаре
+- GET /api/categories/ - Список категорий
+- GET /api/tags/ - Список тегов
+- GET /api/products/popular/ - Популярные товары (рейтинг >= 4.0)
+- GET /api/products/limited/ - Товары с бесплатной доставкой
+- GET /api/banners/ - Баннеры
 
 Параметры фильтрации для /api/catalog/:
+
 - filter[name] - поиск по названию
 - filter[minPrice] - минимальная цена
 - filter[maxPrice] - максимальная цена
@@ -57,41 +81,49 @@ GET /api/banners/ - Баннеры
 - sort - поле для сортировки (price, date, rating, title)
 - sortType - направление (inc/dec)
 
-КОРЗИНА:
-GET /api/basket/ - Получить содержимое корзины
-POST /api/basket/ - Добавить товар в корзину
-DELETE /api/basket/ - Очистить корзину
+### КОРЗИНА
 
-ЗАКАЗЫ:
-GET /api/orders/ - Список заказов пользователя
-POST /api/orders/ - Создать новый заказ
-GET /api/orders/{id}/ - Детали заказа
-POST /api/order/{id}/ - Подтвердить заказ
+- GET /api/basket/ - Получить содержимое корзины
+- POST /api/basket/ - Добавить товар в корзину
+- DELETE /api/basket/ - Очистить корзину
 
-ОПЛАТА:
-POST /api/payment/{order_id}/ - Обработка оплаты заказа
+### ЗАКАЗЫ
 
-АВТОРИЗАЦИЯ И ПРОФИЛЬ:
-POST /sign-in/ - Вход (username, password)
-POST /sign-up/ - Регистрация (name, username, password)
-POST /sign-out/ - Выход
-GET /profile/ - Получить данные профиля
-POST /profile/ - Обновить профиль (fullName, email, phone)
-POST /profile/avatar/ - Загрузить аватар
-POST /profile/password/ - Сменить пароль
+- GET /api/orders/ - Список заказов пользователя
+- POST /api/orders/ - Создать новый заказ
+- GET /api/orders/{id}/ - Детали заказа
+- POST /api/order/{id}/ - Подтвердить заказ
 
-ОТЗЫВЫ:
-POST /product/{id}/review/ - Добавить отзыв (author, email, text, rate)
+### ОПЛАТА
+
+- POST /api/payment/{order_id}/
+- Обработка оплаты заказа
+
+### АВТОРИЗАЦИЯ И ПРОФИЛЬ
+
+- POST /sign-in/ - Вход (username, password)
+- POST /sign-up/ - Регистрация (name, username, password)
+- POST /sign-out/ - Выход
+- GET /profile/ - Получить данные профиля
+- POST /profile/ - Обновить профиль (fullName, email, phone)
+- POST /profile/avatar/ - Загрузить аватар
+- POST /profile/password/ - Сменить пароль
+
+### ОТЗЫВЫ
+
+- POST /product/{id}/review/ - Добавить отзыв (author, email, text, rate)
 
 После добавления отзыва автоматически пересчитывается:
+
 - Средний рейтинг товара (rating)
 - Количество отзывов (reviews_count)
 
 ## Административная панель
 
-Доступна по адресу: http://127.0.0.1:8000/admin/
+Доступна по адресу: <http://127.0.0.1:8000/admin/>
 
-В админке можно управлять:
+### В админке можно управлять
+
 - Товарами (Product)
 - Категориями (Category)
 - Тегами (Tag)
@@ -104,6 +136,7 @@ POST /product/{id}/review/ - Добавить отзыв (author, email, text, r
 Через браузер: просто откройте endpoint в браузере для GET-запросов.
 
 Через Insomnia/Postman:
+
 1. Регистрация: POST /sign-up/?name=Test&username=testuser&password=123456
 2. Вход: POST /sign-in/?username=testuser&password=123456
 3. Получить профиль: GET /profile/ (требуется авторизация)
@@ -111,7 +144,7 @@ POST /product/{id}/review/ - Добавить отзыв (author, email, text, r
 
 ## Структура проекта
 
-diploma-backend/
+```diploma-backend/
 ├── accounts/           # Приложение авторизации и профиля
 ├── basket/             # Корзина покупок
 ├── orders/             # Заказы и оплата
@@ -121,6 +154,7 @@ diploma-backend/
 ├── manage.py
 ├── requirements.txt
 └── README.md
+```
 
 ## Основные возможности
 
